@@ -1,0 +1,10 @@
+build/
+*.3dsx
+*.smdh
+*.elf
+*.cia
+
+# Nunca subir datos del juego
+*.gba
+*.bin
+roms/
