@@ -4,6 +4,17 @@ Port nativo de Mega Man Zero 3 (GBA) a Nintendo 3DS. Proyecto personal.
 
 Este repositorio no incluye ningun dato del juego. Cada persona debe usar su propia copia.
 
+## ROM objetivo
+
+Este repositorio no incluye la ROM. Version soportada:
+
+| Juego | Codigo | Version | Tamano | SHA-1 |
+|---|---|---|---|---|
+| Mega Man Zero 3 (USA) | BZ3E | 0 | 8 MiB | `403a78f2cad93d41e4b0f2e520ce08026531664b` |
+
+Para aprender gbarecomp se usa tambien Mega Man Zero (USA, AZCE, rev 0),
+SHA-1 `193b14120119162518a73c70876f0b8bffdbd96e`.
+
 ## Estructura
 
 ```
@@ -51,7 +62,7 @@ El patron de prueba es mucho mas simple que el dibujo real de la GBA
 
 - [x] Fase 0: base (video en ambas pantallas, entrada, medicion de rendimiento)
 - [x] Fase 0b: pantalla GBA virtual (buffer 240x160 -> textura -> pantalla)
-- [ ] Fase 0c: audio
+- [x] Fase 0c: audio (ndsp, PCM16 estereo a 32768 Hz)
 - [ ] Fase 1: MMZ3 en gbarecomp en PC
 - [ ] Fase 2: host de 3DS para gbarecomp
 - [ ] Fase 3: rendimiento en Old 3DS

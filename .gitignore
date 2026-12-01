@@ -8,3 +8,5 @@ build/
 *.gba
 *.bin
 roms/
+
+build_tamano/
