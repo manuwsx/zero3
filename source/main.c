@@ -1,4 +1,4 @@
-// mmz3-3ds - Fase 0b: pantalla GBA virtual
+// mmz3-3ds - Fase 0c: pantalla GBA virtual + audio
 //
 // El juego (recompilado) va a generar cada cuadro como una imagen de 240x160
 // pixeles en memoria. Este programa simula eso:
@@ -11,6 +11,9 @@
 #include <citro2d.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
+
+#include "audio.h"
 
 #define TOP_W 400
 #define TOP_H 240
@@ -93,9 +96,13 @@ int main(void)
     };
     C2D_Image gbaImage = { &tex, &subtex };
 
+    // Audio (si falla, el programa sigue sin sonido)
+    bool audioOk = audioInit();
+
     C2D_TextBuf textBuf = C2D_TextBufNew(1024);
     C2D_Text text;
-    char str[512];
+    char str[1024];
+    char audioLine[128];
 
     u32 colBlack = C2D_Color32(0x00, 0x00, 0x00, 0xFF);
     u32 colBgBot = C2D_Color32(0x10, 0x10, 0x18, 0xFF);
@@ -113,7 +120,7 @@ int main(void)
     u64 lastTime = osGetTime();
     int frames = 0;
     float fps = 0.0f;
-    double fillMs = 0.0, xferMs = 0.0;
+    double fillMs = 0.0, xferMs = 0.0, audioMs = 0.0;
 
     while (aptMainLoop())
     {
@@ -133,6 +140,20 @@ int main(void)
             linearFilter = !linearFilter;
             GPU_TEXTURE_FILTER_PARAM f = linearFilter ? GPU_LINEAR : GPU_NEAREST;
             C3D_TexSetFilter(&tex, f, f);
+        }
+
+        // Controles de audio
+        if (kDown & KEY_X)
+            audioSetEnabled(!audioIsEnabled());
+        if (kDown & KEY_Y)
+            audioNextWave();
+        if (kDown & (KEY_L | KEY_R))
+        {
+            // Subir o bajar un semitono
+            float f = audioGetFrequency() * powf(2.0f, (kDown & KEY_R) ? 1.0f / 12.0f : -1.0f / 12.0f);
+            if (f < 110.0f)  f = 110.0f;
+            if (f > 1760.0f) f = 1760.0f;
+            audioSetFrequency(f);
         }
 
         if (kHeld & KEY_LEFT)  px -= 2;
@@ -160,6 +181,12 @@ int main(void)
         // Promedio suavizado para que los numeros no salten tanto
         fillMs = fillMs * 0.9 + ticksToMs(t1 - t0) * 0.1;
         xferMs = xferMs * 0.9 + ticksToMs(t2 - t1) * 0.1;
+
+        // --- Audio: generar muestras para los buffers libres ---
+        u64 t3 = svcGetSystemTick();
+        audioUpdate();
+        u64 t4 = svcGetSystemTick();
+        audioMs = audioMs * 0.9 + ticksToMs(t4 - t3) * 0.1;
 
         frame++;
         frames++;
@@ -192,23 +219,35 @@ int main(void)
         C2D_SceneBegin(bot);
 
         C2D_TextBufClear(textBuf);
+        if (audioOk)
+            snprintf(audioLine, sizeof(audioLine), "Audio: %s, %.0f Hz, %s",
+                     audioIsEnabled() ? "on" : "off",
+                     audioGetFrequency(), audioGetWaveName());
+        else
+            snprintf(audioLine, sizeof(audioLine),
+                     "Audio: NO DISPONIBLE (falta dspfirm.cdc)");
+
         snprintf(str, sizeof(str),
-            "mmz3-3ds  -  fase 0b: pantalla GBA\n"
+            "mmz3-3ds  -  fase 0c: audio\n"
             "\n"
             "FPS: %.1f\n"
             "Dibujo CPU (240x160): %.2f ms\n"
             "Copia a textura:      %.2f ms\n"
-            "CPU total: %.2f ms   GPU: %.2f ms\n"
+            "Audio (CPU):          %.2f ms\n"
+            "CPU citro2d: %.2f ms   GPU: %.2f ms\n"
             "\n"
             "Escala: %s\n"
             "Filtro: %s\n"
+            "%s\n"
             "\n"
-            "Cruceta: mover   A: escala\n"
-            "B: filtro   START: salir",
-            fps, fillMs, xferMs,
+            "Cruceta: mover   A: escala   B: filtro\n"
+            "X: sonido on/off   Y: tipo de onda\n"
+            "L/R: bajar/subir tono   START: salir",
+            fps, fillMs, xferMs, audioMs,
             C3D_GetProcessingTime(), C3D_GetDrawingTime(),
             scaleNames[scaleMode],
-            linearFilter ? "suave (linear)" : "pixeles nitidos (nearest)");
+            linearFilter ? "suave (linear)" : "pixeles nitidos (nearest)",
+            audioLine);
         C2D_TextParse(&text, textBuf, str);
         C2D_TextOptimize(&text);
         C2D_DrawText(&text, C2D_WithColor, 8.0f, 8.0f, 0.0f, 0.5f, 0.5f, colText);
@@ -216,6 +255,7 @@ int main(void)
         C3D_FrameEnd(0);
     }
 
+    audioExit();
     C2D_TextBufDelete(textBuf);
     C3D_TexDelete(&tex);
     linearFree(gbaFb);
